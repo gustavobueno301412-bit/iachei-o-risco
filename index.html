@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Link Up - Auditoria Global</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; text-align: center; background: #121212; color: white; padding: 20px; }
+        #container { max-width: 500px; margin: auto; }
+        .box-video { position: relative; width: 100%; border-radius: 15px; overflow: hidden; border: 3px solid #007bff; background: #000; }
+        video, canvas { width: 100%; display: block; }
+        .btn { width: 100%; padding: 15px; margin: 10px 0; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; }
+        #btn-foto { background: #007bff; color: white; }
+        #btn-whats { background: #25D366; color: white; display: none; }
+        input { width: 90%; padding: 12px; margin-top: 20px; border-radius: 5px; border: none; font-size: 16px; text-align: center; }
+        #status { color: #ffc107; margin: 15px 0; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="container">
+    <h2 style="color: #007bff;">🛡️ IAchei o risco</h2>
+    <p>Perito Digital em Segurança (Qualquer NR)</p>
+
+    <div class="box-video">
+        <video id="video" autoplay playsinline></video>
+        <canvas id="canvas" style="display:none;"></canvas>
+    </div>
+
+    <div id="status">Aponte para o risco e clique abaixo</div>
+
+    <button id="btn-foto" class="btn" onclick="analisar()">ANALISAR RISCO AGORA</button>
+
+    <input type="tel" id="telefone" placeholder="WhatsApp para envio (Ex: 551299...)">
+    <button id="btn-whats" class="btn" onclick="enviarWhatsApp()">ENVIAR RELATÓRIO TÉCNICO</button>
+</div>
+
+<script type="module">
+    import { GoogleGenerativeAI } from "https://esm.run/@google/generative-ai";
+
+    // --- COLE A CHAVE QUE VOCÊ COPIOU DO GOOGLE AQUI ---
+    const API_KEY = "AIzaSyBsXjeYBL98l55Vso0vJUTDs5nTFzORQ7U";
+    const genAI = new GoogleGenerativeAI(API_KEY);
+
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const status = document.getElementById('status');
+    const btnWhats = document.getElementById('btn-whats');
+    let relatorioFinal = "";
+
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+        .then(stream => { video.srcObject = stream; })
+        .catch(err => { status.innerText = "Erro na câmera!"; });
+
+    async function analisar() {
+        status.innerText = "IA Analisando ambiente...";
+       
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0);
+       
+        const imageData = canvas.toDataURL("image/jpeg", 0.7).split(',')[1];
+
+        try {
+            const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+           
+            // O PROMPT FOI ATUALIZADO PARA SER UNIVERSAL
+            const prompt = `Você é um Perito em Segurança do Trabalho. Identifique o risco principal na imagem (pode ser industrial, doméstico ou de escritório).
+            Responda em Português:
+            📍 LOCAL DO PERIGO: (Descreva onde está)
+            ⚠️ TIPO DE RISCO: (Ex: Corte, Choque, Queda, Esmagamento)
+            ✅ AÇÃO DE CORREÇÃO: (O que deve ser feito)
+            ⚖️ NORMA APLICÁVEL: (Cite a NR correspondente e o item específico)`;
+
+            const result = await model.generateContent([
+                prompt,
+                { inlineData: { data: imageData, mimeType: "image/jpeg" } }
+            ]);
+
+            relatorioFinal = result.response.text();
+           
+            // Desenha o X vermelho automático
+            video.style.display = "none";
+            canvas.style.display = "block";
+            ctx.strokeStyle = "red";
+            ctx.lineWidth = 15;
+            ctx.beginPath();
+            ctx.moveTo(canvas.width/2-60, canvas.height/2-60); ctx.lineTo(canvas.width/2+60, canvas.height/2+60);
+            ctx.moveTo(canvas.width/2+60, canvas.height/2-60); ctx.lineTo(canvas.width/2-60, canvas.height/2+60);
+            ctx.stroke();
+
+            status.innerText = "Análise Finalizada!";
+            btnWhats.style.display = "block";
+           
+        } catch (error) {
+            status.innerText = "Erro na análise. Verifique a API Key.";
+        }
+    }
+
+    window.analisar = analisar;
+    window.enviarWhatsApp = function() {
+        let num = document.getElementById('telefone').value;
+        if(!num) { alert("Informe o número!"); return; }
+        const link = `https://wa.me/${num}?text=${encodeURIComponent("*LAUDO DE SEGURANÇA LINK UP*\n\n" + relatorioFinal)}`;
+        window.open(link, '_blank');
+    }
+</script>
+
+</body>
+</html> 
